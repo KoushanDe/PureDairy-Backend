@@ -31,6 +31,12 @@ export async function userRoutes(app: FastifyInstance) {
       schema: {
         querystring: checkUserExistenceSchema,
       },
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '1 minute'
+        }
+      }
     },
     checkUserExistenceHandler
   );

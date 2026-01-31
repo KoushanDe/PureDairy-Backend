@@ -2,74 +2,141 @@ import { strict as assert } from 'node:assert';
 
 const BASE_URL = 'http://localhost:3000';
 
-async function main() {
-    console.log('Starting API Verification...');
+type TestResult = { name: string; passed: boolean; error?: string };
+const results: TestResult[] = [];
 
+async function runTest(name: string, fn: () => Promise<void>) {
+    process.stdout.write(`Testing: ${name}... `);
     try {
-        // 1. Health Check
-        console.log('\n--- 1. Health Check ---');
-        const healthRes = await fetch(`${BASE_URL}/`);
-        console.log('Status:', healthRes.status);
-        const healthData = await healthRes.json();
-        console.log('Response:', healthData);
+        await fn();
+        console.log('✅ PASSED');
+        results.push({ name, passed: true });
+    } catch (error: any) {
+        console.log('❌ FAILED');
+        console.error('   Error:', error.message);
+        results.push({ name, passed: false, error: error.message });
+    }
+}
 
-        if (healthRes.status !== 200) throw new Error('Health check failed');
+async function main() {
+    console.log('🚀 Starting Comprehensive API Verification...\n');
 
-        // 2. Send OTP
-        console.log('\n--- 2. Send OTP ---');
-        const phone = '1234567890';
-        const sendOtpRes = await fetch(`${BASE_URL}/api/auth/send-otp`, {
+    // --- Happy Path ---
+    let token = '';
+    const phone = '1234567890';
+    let otp = '';
+
+    await runTest('Health Check', async () => {
+        const res = await fetch(`${BASE_URL}/`);
+        if (res.status !== 200) throw new Error(`Status ${res.status}`);
+    });
+
+    await runTest('Send OTP (Valid)', async () => {
+        const res = await fetch(`${BASE_URL}/api/auth/send-otp`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phoneNumber: phone })
         });
-        console.log('Status:', sendOtpRes.status);
-        const sendOtpData = await sendOtpRes.json() as any;
-        console.log('Response:', sendOtpData);
+        if (res.status !== 200) throw new Error(`Status ${res.status}`);
 
-        const otp = sendOtpData.debug_code;
-        if (!otp) throw new Error('No debug_code returned');
+        const data = await res.json() as any;
+        if (!data.debug_code) throw new Error('No debug_code returned (Available in non-prod)');
+        otp = data.debug_code;
+    });
 
-        // 3. Verify OTP
-        console.log('\n--- 3. Verify OTP ---');
-        const verifyRes = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
+    await runTest('Verify OTP (Valid)', async () => {
+        const res = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phoneNumber: phone, code: otp })
         });
-        console.log('Status:', verifyRes.status);
-        const verifyData = await verifyRes.json() as any;
-        console.log('Response:', verifyData);
+        if (res.status !== 200) throw new Error(`Status ${res.status}`);
 
-        const token = verifyData.token;
-        if (!token) throw new Error('No token returned');
+        const data = await res.json() as any;
+        if (!data.token) throw new Error('No token returned');
+        token = data.token;
+    });
 
-        // 4. Update Profile
-        console.log('\n--- 4. Update Profile ---');
-        const profileRes = await fetch(`${BASE_URL}/api/users/profile`, {
+    await runTest('Update Profile (Authenticated)', async () => {
+        const res = await fetch(`${BASE_URL}/api/users/profile`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ name: 'Verification User', age: 30 })
+            body: JSON.stringify({ name: 'Test User', age: 35 })
         });
-        console.log('Status:', profileRes.status);
-        const profileData = await profileRes.json();
-        console.log('Response:', profileData);
+        if (res.status !== 200) throw new Error(`Status ${res.status}`);
+    });
 
-        // 5. Check Existence
-        console.log('\n--- 5. Check Existence ---');
-        const existRes = await fetch(`${BASE_URL}/api/users/exist?phoneNumber=${phone}`);
-        console.log('Status:', existRes.status);
-        const existData = await existRes.json();
-        console.log('Response:', existData);
+    await runTest('Check User Existence (Exists)', async () => {
+        const res = await fetch(`${BASE_URL}/api/users/exist?phoneNumber=${encodeURIComponent(phone)}`);
+        const data = await res.json() as any;
+        if (!data.exists) throw new Error('User should exist');
+        if (data.user) throw new Error('User PII leaked!');
+    });
 
-        console.log('\n✅ Verification Complete: All endpoints reachable.');
-    } catch (error) {
-        console.error('\n❌ Verification Failed:', error);
-        process.exit(1);
-    }
+    // --- Edge Cases / Negative Tests ---
+
+    await runTest('Send OTP (Invalid Phone)', async () => {
+        const res = await fetch(`${BASE_URL}/api/auth/send-otp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: '123' }) // Too short
+        });
+        if (res.status !== 400) throw new Error(`Should fail with 400, got ${res.status}`);
+    });
+
+    await runTest('Verify OTP (Wrong Code)', async () => {
+        const res = await fetch(`${BASE_URL}/api/auth/verify-otp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phoneNumber: phone, code: '000000' })
+        });
+        if (res.status !== 401) throw new Error(`Should fail with 401, got ${res.status}`);
+    });
+
+    await runTest('Update Profile (Unauthorized)', async () => {
+        const res = await fetch(`${BASE_URL}/api/users/profile`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' }, // No Auth header
+            body: JSON.stringify({ name: 'Hacker' })
+        });
+        if (res.status !== 401) throw new Error(`Should fail with 401, got ${res.status}`);
+    });
+
+    await runTest('Check User Existence (Non-Existent)', async () => {
+        const res = await fetch(`${BASE_URL}/api/users/exist?phoneNumber=9999999999`);
+        const data = await res.json() as any;
+        if (data.exists) throw new Error('User should not exist');
+    });
+
+    // --- Rate Limit Test ---
+    await runTest('Rate Limit Check (Send OTP)', async () => {
+        // We set limit to 5 per minute. We already sent 1.
+        // Let's send 5 more to trigger it.
+        let hitLimit = false;
+        for (let i = 0; i < 6; i++) {
+            const res = await fetch(`${BASE_URL}/api/auth/send-otp`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phoneNumber: '9876543210' })
+            });
+            if (res.status === 429) {
+                hitLimit = true;
+                break;
+            }
+        }
+        if (!hitLimit) throw new Error('Rate limit did not trigger (Expected 429)');
+    });
+
+    // Summary
+    console.log('\n--- Summary ---');
+    const passed = results.filter(r => r.passed).length;
+    const failed = results.filter(r => !r.passed).length;
+    console.log(`Total: ${results.length} | Passed: ${passed} | Failed: ${failed}`);
+
+    if (failed > 0) process.exit(1);
 }
 
 main();

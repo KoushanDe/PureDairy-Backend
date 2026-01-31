@@ -11,11 +11,26 @@ const app = Fastify({ logger: true });
 
 // Setup Zod Validation for Fastify
 app.setValidatorCompiler(validatorCompiler);
+import rateLimit from '@fastify/rate-limit';
+
+// ... imports
+
+app.register(rateLimit, {
+  max: 100,
+  timeWindow: '1 minute'
+});
+
 app.setSerializerCompiler(serializerCompiler);
 
 // Register JWT
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret) {
+  console.error("FATAL: JWT_SECRET is not defined in environment.");
+  process.exit(1);
+}
+
 app.register(fastifyJwt, {
-  secret: process.env.JWT_SECRET || "supersecret",
+  secret: jwtSecret,
 });
 
 app.decorate("authenticate", async (request: FastifyRequest, reply: FastifyReply) => {
@@ -23,6 +38,7 @@ app.decorate("authenticate", async (request: FastifyRequest, reply: FastifyReply
     await request.jwtVerify();
   } catch (err) {
     reply.send(err);
+    return; // Ensure flow stops here
   }
 });
 

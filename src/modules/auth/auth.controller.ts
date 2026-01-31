@@ -12,40 +12,50 @@ export const verifyOtpSchema = z.object({
 });
 
 export async function sendOtpHandler(
-    request: FastifyRequest<{ Body: z.infer<typeof sendOtpSchema> }>,
+    request: FastifyRequest<{ Body: { phoneNumber: string } }>,
     reply: FastifyReply
 ) {
     const { phoneNumber } = request.body;
-    const code = await generateAndSendOTP(phoneNumber);
+    try {
+        const code = await generateAndSendOTP(phoneNumber);
 
-    return reply.send({
-        message: "OTP sent successfully",
-        debug_code: code // Remove in production!
-    });
+        const response: any = { message: "OTP sent successfully" };
+
+        // Return debug_code only in non-production for automated testing
+        if (process.env.NODE_ENV !== 'production') {
+            response.debug_code = code;
+        }
+
+        return reply.send(response);
+    } catch (error) {
+        request.log.error(error); // Log full error on server
+        return reply.code(500).send({ message: "Failed to send OTP" });
+    }
 }
 
 export async function verifyOtpHandler(
-    request: FastifyRequest<{ Body: z.infer<typeof verifyOtpSchema> }>,
+    request: FastifyRequest<{ Body: { phoneNumber: string; code: string } }>,
     reply: FastifyReply
 ) {
     const { phoneNumber, code } = request.body;
 
     try {
-        const result = await verifyOTPAndLogin(phoneNumber, code);
+        const { user, isNewUser } = await verifyOTPAndLogin(phoneNumber, code);
 
-        // Generate JWT
         const token = request.server.jwt.sign({
-            id: result.user.id,
-            role: result.user.role
+            id: user.id,
+            role: user.role,
         });
 
         return reply.send({
             message: "Login successful",
             token,
-            user: result.user,
-            isNewUser: result.isNewUser
+            user,
+            isNewUser,
         });
     } catch (error: any) {
-        return reply.code(401).send({ message: error.message });
+        request.log.error(error); // Log error
+        // Return generic error message
+        return reply.code(401).send({ message: "Authentication failed" });
     }
 }

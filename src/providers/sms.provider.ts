@@ -27,8 +27,8 @@ export class MSG91SMSProvider implements ISMSProvider {
 
     async sendOTP(phoneNumber: string, code: string): Promise<void> {
         if (!this.apiKey) {
-            console.error('[MSG91] Failed: Missing API Key');
-            return;
+            // Throw error instead of silent failure
+            throw new Error('[MSG91] Failed: Missing API Key');
         }
 
         // Example integration for MSG91 (Adjust URL/Payload as per their latest docs)
@@ -49,11 +49,18 @@ export class MSG91SMSProvider implements ISMSProvider {
                 }
             });
 
+            if (!response.ok) {
+                const errorBody = await response.text();
+                throw new Error(`MSG91 Error (${response.status}): ${errorBody}`);
+            }
+
             const data = await response.json();
-            console.log(`[MSG91] Response:`, data);
+            // Redact sensitive data found in response
+            // We log only essential status info, avoiding keys/phone numbers if present in response
+            console.log(`[MSG91] Response: Status ${response.status}`);
         } catch (error) {
             console.error('[MSG91] Error sending OTP:', error);
-            throw new Error('Failed to send OTP via MSG91');
+            throw error; // Rethrow so caller knows it failed
         }
     }
 }

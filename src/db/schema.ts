@@ -13,6 +13,7 @@ export const users = pgTable("users", {
 export const otps = pgTable("otps", {
     id: serial("id").primaryKey(),
     phoneNumber: text("phone_number").notNull(),
-    code: text("code").notNull(),
+    codeHash: text("code_hash").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
 });

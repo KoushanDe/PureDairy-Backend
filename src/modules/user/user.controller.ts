@@ -1,7 +1,7 @@
 import { FastifyReply, FastifyRequest } from "fastify";
-import { createUser } from "./user.service";
 import { z } from "zod";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
+import { createUser, updateUser, findUserByPhoneNumber } from "./user.service";
 
 // Define the input schema (Zod is amazing here)
 export const registerSchema = z.object({
@@ -50,14 +50,14 @@ export async function updateProfileHandler(
   });
 }
 
-import { updateUser, findUserByPhoneNumber } from "./user.service";
+
 
 export const checkUserExistenceSchema = z.object({
   phoneNumber: z.string().min(10),
 });
 
 export async function checkUserExistenceHandler(
-  request: FastifyRequest<{}, any, any, { querystring: typeof checkUserExistenceSchema }, ZodTypeProvider>,
+  request: FastifyRequest<{ Querystring: { phoneNumber: string } }>,
   reply: FastifyReply
 ) {
   const { phoneNumber } = request.query;
@@ -65,10 +65,6 @@ export async function checkUserExistenceHandler(
 
   return reply.send({
     exists: !!user,
-    user: user ? {
-      id: user.id,
-      name: user.name,
-      email: user.email
-    } : null
+    // Do NOT return user details to prevent enumeration/PII leakage
   });
 }
