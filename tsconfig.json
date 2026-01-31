@@ -8,5 +8,10 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "drizzle.config.ts",
+    "verify_apis.ts"
+  ]
 }
