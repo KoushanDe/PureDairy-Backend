@@ -4,6 +4,7 @@ import { userRoutes } from "./modules/user/user.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import fastifyJwt from "@fastify/jwt";
 import dotenv from 'dotenv';
+import rateLimit from '@fastify/rate-limit';
 
 dotenv.config();
 
@@ -11,9 +12,6 @@ const app = Fastify({ logger: true });
 
 // Setup Zod Validation for Fastify
 app.setValidatorCompiler(validatorCompiler);
-import rateLimit from '@fastify/rate-limit';
-
-// ... imports
 
 app.register(rateLimit, {
   max: 100,

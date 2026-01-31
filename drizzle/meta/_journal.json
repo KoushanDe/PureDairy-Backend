@@ -25,9 +25,9 @@
     },
     {
       "idx": 3,
-      "version": "7",
-      "when": 1769868067093,
-      "tag": "0003_curvy_wildside",
+      "version": "6",
+      "when": 1738327159758,
+      "tag": "0003_add_otp_hash_cols",
       "breakpoints": true
     }
   ]

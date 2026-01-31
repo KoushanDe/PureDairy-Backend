@@ -16,4 +16,6 @@ export const otps = pgTable("otps", {
     codeHash: text("code_hash").notNull(),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").defaultNow(),
+    failedAttempts: integer("failed_attempts").default(0),
+    blockedUntil: timestamp("blocked_until"),
 });

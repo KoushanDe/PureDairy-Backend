@@ -54,7 +54,6 @@ export class MSG91SMSProvider implements ISMSProvider {
                 throw new Error(`MSG91 Error (${response.status}): ${errorBody}`);
             }
 
-            const data = await response.json();
             // Redact sensitive data found in response
             // We log only essential status info, avoiding keys/phone numbers if present in response
             console.log(`[MSG91] Response: Status ${response.status}`);

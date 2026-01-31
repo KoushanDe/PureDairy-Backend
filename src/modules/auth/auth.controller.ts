@@ -21,8 +21,8 @@ export async function sendOtpHandler(
 
         const response: any = { message: "OTP sent successfully" };
 
-        // Return debug_code only in non-production for automated testing
-        if (process.env.NODE_ENV !== 'production') {
+        // Return debug_code only if explicit flag is enabled AND we are not in production
+        if (process.env.ENABLE_DEBUG_OTP === 'true' && process.env.NODE_ENV !== 'production') {
             response.debug_code = code;
         }
 
@@ -47,10 +47,21 @@ export async function verifyOtpHandler(
             role: user.role,
         });
 
+        // Safe User DTO
+        const safeUser = {
+            id: user.id,
+            email: user.email,
+            phoneNumber: user.phoneNumber,
+            name: user.name,
+            role: user.role,
+            age: user.age
+            // Exclude created_at, updated_at or other internal fields if necessary
+        };
+
         return reply.send({
             message: "Login successful",
             token,
-            user,
+            user: safeUser,
             isNewUser,
         });
     } catch (error: any) {
