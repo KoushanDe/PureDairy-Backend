@@ -1,6 +1,8 @@
-import Fastify from "fastify";
+import Fastify, { FastifyReply, FastifyRequest } from "fastify";
 import { serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
 import { userRoutes } from "./modules/user/user.routes";
+import { authRoutes } from "./modules/auth/auth.routes";
+import fastifyJwt from "@fastify/jwt";
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -11,7 +13,21 @@ const app = Fastify({ logger: true });
 app.setValidatorCompiler(validatorCompiler);
 app.setSerializerCompiler(serializerCompiler);
 
+// Register JWT
+app.register(fastifyJwt, {
+  secret: process.env.JWT_SECRET || "supersecret",
+});
+
+app.decorate("authenticate", async (request: FastifyRequest, reply: FastifyReply) => {
+  try {
+    await request.jwtVerify();
+  } catch (err) {
+    reply.send(err);
+  }
+});
+
 // Register Routes
+app.register(authRoutes, { prefix: "api/auth" });
 app.register(userRoutes, { prefix: "api/users" });
 
 // Health Check
