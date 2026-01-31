@@ -124,7 +124,7 @@ async function main() {
         // The "Send OTP (Invalid Phone)" test used '123'.
         // So 'phone' (1234567890) has 1 entry.
 
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 12; i++) {
             const res = await fetch(`${BASE_URL}/api/auth/send-otp`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

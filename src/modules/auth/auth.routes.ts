@@ -13,7 +13,7 @@ export async function authRoutes(app: FastifyInstance) {
             schema: { body: sendOtpSchema },
             config: {
                 rateLimit: {
-                    max: 30,
+                    max: 10,
                     timeWindow: '1 minute'
                 }
             }
@@ -22,7 +22,7 @@ export async function authRoutes(app: FastifyInstance) {
             schema: { body: verifyOtpSchema },
             config: {
                 rateLimit: {
-                    max: 30,
+                    max: 10,
                     timeWindow: '1 minute'
                 }
             }

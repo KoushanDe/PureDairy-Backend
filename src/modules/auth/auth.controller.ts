@@ -22,6 +22,7 @@ export async function sendOtpHandler(
         const response: any = { message: "OTP sent successfully" };
 
         // Return debug_code only if explicit flag is enabled AND we are not in production
+        console.log('DEBUG CHECK:', process.env.ENABLE_DEBUG_OTP, process.env.NODE_ENV);
         if (process.env.ENABLE_DEBUG_OTP === 'true' && process.env.NODE_ENV !== 'production') {
             response.debug_code = code;
         }
